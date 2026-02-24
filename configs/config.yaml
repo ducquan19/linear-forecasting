@@ -1,0 +1,132 @@
+# Main configuration file for FPT Forecast project
+
+# Random seed for reproducibility
+seed: 98
+
+# Data configuration
+data:
+  train_path: "data/raw/FPT_train.csv"
+  output_dir: "outputs"
+  # Force train end date (null to use all data)
+  force_train_end_date: null  # or "2024-10-06"
+  # Preprocessing
+  clip_logret: 0.20  # Clip extreme 1-day log returns
+  do_clip: true
+
+# Feature engineering
+features:
+  stl_period: 20  # ~1 month trading days
+
+# Model configuration
+model:
+  horizon: 1  # Forecast horizon for training
+
+  # XGBoost parameters
+  xgb:
+    n_estimators: 450
+    max_depth: 4
+    learning_rate: 0.03
+    subsample: 0.9
+    colsample_bytree: 0.9
+    reg_lambda: 2.0
+    min_child_weight: 3
+    objective: "reg:squarederror"
+
+  # Train/val/test split ratios
+  train_ratio: 0.8
+  val_ratio: 0.1
+
+# Forecasting configuration
+forecasting:
+  total_predict_days: 100
+  uncertainty_z: 1.28155  # ~90% confidence interval
+
+  # Ensemble weights for final prediction
+  ensemble_weights:
+    base: 0.70      # Hybrid + pricing
+    trend: 0.25     # Linear trend
+    uncert: 0.05    # Uncertainty center
+
+# Cross-validation configuration
+cv:
+  start_year: 2020
+  end_year: 2024
+  cutoff_months: [3, 6, 9, 12]  # End of quarters
+  horizon: 100  # Days to evaluate in CV
+
+  # Random search for pricing parameters
+  n_random_trials: 120
+
+  # CV metric weights
+  metric_weights:
+    mse_50: 0.5   # Weight for 50-day MSE
+    mse_100: 0.5  # Weight for 100-day MSE
+
+# Pricing layer configuration (ranges for random search)
+pricing:
+  # Default parameters (used if CV fails)
+  default:
+    ret_clip_quantile: 0.99
+    half_life_days: 60
+    mean_revert_alpha: 0.06
+    mean_revert_start: 40
+    fair_up_mult: 1.4
+    fair_down_mult: 0.75
+    trend_lookback: 30
+    trend_ret_thresh: 0.18
+
+  # Search ranges for random search
+  search_ranges:
+    ret_clip_quantile: [0.95, 0.995]
+    half_life_days: [40, 120]
+    mean_revert_alpha: [0.02, 0.10]
+    mean_revert_start: [25, 65]
+    fair_up_mult: [1.25, 1.60]
+    fair_down_mult: [0.65, 0.90]
+    trend_lookback: [25, 60]
+    trend_ret_thresh: [0.08, 0.25]
+
+# Regime detection
+regime:
+  ma_long_period: 120
+  vol_short_period: 20
+  # Thresholds
+  price_pos_bull: 0.05      # > 5% above MA120
+  price_pos_bear: -0.05     # < 5% below MA120
+  vol_ratio_bull: 0.8       # Low volatility
+  vol_ratio_bear: 1.2       # High volatility
+
+  # Regime-specific scaling factors
+  bull:
+    clip_scale: 1.2
+    mr_alpha_scale: 0.7
+    damp_scale: 0.85
+    up_mult_scale: 1.05
+    down_mult_scale: 1.0
+
+  bear:
+    clip_scale: 0.95
+    mr_alpha_scale: 1.25
+    damp_scale: 1.15
+    up_mult_scale: 0.95
+    down_mult_scale: 0.95
+
+  sideways:
+    clip_scale: 1.0
+    mr_alpha_scale: 1.0
+    damp_scale: 1.0
+    up_mult_scale: 1.0
+    down_mult_scale: 1.0
+
+# Logging
+logging:
+  level: "INFO"  # DEBUG, INFO, WARNING, ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+
+# Output configuration
+output:
+  save_forecast: true
+  save_submission: true
+  save_figures: true
+  forecast_filename: "FPT_forecast.csv"
+  submission_filename: "submission.csv"
